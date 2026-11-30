@@ -21,7 +21,7 @@ Solo servidor (Vercel, Production+Preview; NUNCA con `VITE_`): `FREESOUND_API_KE
   `audio` (50 MB) y `retratos` (5 MB) con políticas por carpeta `<uid>/…` + copia de `canciones` (marca `migrado_de`).
 - `003-enlaces-audio.sql` (YA EJECUTADO: NO volver a pedirlo): `origen = 'url'` (enlace https); si faltara, aviso 23514.
 - `004-sesiones.sql` (YA EJECUTADA; el usuario tiene Sesión 1 y 2 con tarjetas: NO alterarlas): `sesiones`, `sesion_elementos`
-  (N:M), `elementos_comunes` + RLS. `005-carpetas-biblioteca.sql` (PENDIENTE de ejecutar): `carpetas` (tipo+nombre único) y
+  (N:M), `elementos_comunes` + RLS. `005-carpetas-biblioteca.sql` (YA EJECUTADA: NO volver a pedirla): `carpetas` (tipo+nombre único) y
   `carpeta_elementos` (unique elemento; trigger: misma categoría) + RLS. Sin 004/005 (o si fallan, máx. 8 s) carga igual (`sin…`).
 - FK (id, user_id): mismo dueño. Cliente NUNCA envía `user_id`. Sin red a supabase.co/freesound.org: SQL con PGlite, app con simuladores.
 ## Estructura (`api/sonidos.ts` = función de Vercel)
@@ -75,7 +75,7 @@ src/styles/ tokens, base, app, tarjetas, reproductor, mezclador, buscar, dialogo
 - Volumen: maestro × canal (música = `local`, YouTube incluido); `banda-sonora:mezcla` {maestro, ambiente, efecto}; silencios
   no se guardan; al recargar no suena nada. Borrar pista/sonido o cerrar sesión ⇒ se detiene y se suelta. `urlDe` renueva
   URLs firmadas pasadas 5 h o con `renovar` (la mezcla reintenta una vez). Pruebas: `window.__mezclaDFY|__mezclaEstado`.
-## Organización (rama `organizacion-sesiones`): Main con carpetas + sesiones
+## Organización (en `main`): Main con carpetas + sesiones
 - Solo ORGANIZA: relaciones, nunca copia/borra tarjetas, pistas, recursos ni archivos. Nada se asigna solo. «Main» (antes «Toda
   la biblioteca») = categorías con carpetas temáticas desplegables (1 nivel, `carpetas.ts`, cerradas en `banda-sonora:carpetas-
   cerradas`) y «Sin carpeta». Sesión = mesa de sonido SIN carpetas (`Seccion`). Carpeta y sesiones son independientes.
@@ -90,11 +90,11 @@ src/styles/ tokens, base, app, tarjetas, reproductor, mezclador, buscar, dialogo
   simulado) · `test:spotify` (4175) · `test:api-sonidos` (Node, sin servidor). `test:sesiones|carpetas` (4173+4174). Freesound REAL: sin verificar hasta tener clave.
 ## Git
 Vercel publica cada push a `main`; ramas ⇒ vista previa (variables «Preview»; Google no vuelve a ellas ⇒ usar email).
-Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, sesiones `organizacion-sesiones`. A `main` SOLO con permiso. Vuelta atrás: pre-F2B `7c51514`, pre-Spotify-inicio `433155b`.
+Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, sesiones `organizacion-sesiones`. A `main` SOLO con permiso. Vuelta atrás: pre-F2B `7c51514`, pre-Spotify-inicio `433155b`, pre-organización `5305f99`.
 ## Estado
 | Fase | Estado |
 |------|--------|
 | v3 (Supabase+Google+email, PWA, Connect), identidad DFY, F1 Biblioteca v4 + reproductor + controles | Publicadas en `main` (002 ejecutado) |
 | F2 Mezclador + ambientes por enlace + «Buscar sonidos» (Freesound) | Publicada en `main` (7c51514); Freesound real sin verificar (falta clave) |
 | F2B Fundidos + X + reordenar (433155b) · inicio/tramo de Spotify | Publicadas en `main`; falta prueba manual en producción |
-| Organización: sesiones (004 ejecutada) + Main con carpetas (005) | Rama `organizacion-sesiones`, SIN merge; falta ejecutar bd/005 y probar |
+| Organización: sesiones (004) + Main con carpetas (005) + rediseño | Publicada en `main` (004 y 005 ejecutadas) |
