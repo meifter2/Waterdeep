@@ -74,7 +74,7 @@ Solo servidor (Vercel, Production+Preview; NUNCA con `VITE_`): `FREESOUND_API_KE
 - Crear tarjeta en una sesión (editor, Compartir, Buscar sonidos) ⇒ queda en ella salvo «Común». Borrar sesión ⇒ solo relaciones.
 - `reordenar` con una parte de la categoría la recoloca en sus huecos del orden completo. Copias: listas opcionales (JSON
   antiguos valen); importar junta sesiones/carpetas por nombre. Modo selección: tocar = marcar (no suena).
-## Playlists (rama `playlists-spotify`, bd/006)
+## Playlists (en `main`, bd/006)
 - Tarjeta de la categoría `playlist` con pista → enlace de playlist de Spotify; opciones por pista (inicio primera/concreta/
   aleatoria, continuar en orden/aleatorio, repetir LISTA). Las canciones NO se convierten en tarjetas.
 - Connect (`motorSpotifyConnect.ejecutarLista`): Spotify NO garantiza el orden de las órdenes ⇒ cada una se espera y se
@@ -88,7 +88,7 @@ Solo servidor (Vercel, Production+Preview; NUNCA con `VITE_`): `FREESOUND_API_KE
   simulado) · `test:spotify` (4175) · `test:api-sonidos` (Node, sin servidor). `test:sesiones|carpetas` (4173+4174) · `test:playlists` (4175 + `build:prueba-spotify` 4176). Freesound REAL: sin verificar hasta tener clave.
 ## Git
 Vercel publica cada push a `main`; ramas ⇒ vista previa (variables «Preview»; Google no vuelve a ellas ⇒ usar email).
-Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, sesiones `organizacion-sesiones`, playlists `playlists-spotify`. A `main` SOLO con permiso. Vuelta atrás: pre-F2B `7c51514`, pre-Spotify-inicio `433155b`, pre-organización `5305f99`.
+Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, sesiones `organizacion-sesiones`, playlists `playlists-spotify`. A `main` SOLO con permiso. Vuelta atrás: pre-F2B `7c51514`, pre-Spotify-inicio `433155b`, pre-organización `5305f99`, pre-playlists `9b36313`.
 ## Estado
 | Fase | Estado |
 |------|--------|
@@ -96,4 +96,4 @@ Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, s
 | F2 Mezclador + ambientes por enlace + «Buscar sonidos» (Freesound) | Publicada en `main` (7c51514); Freesound real sin verificar (falta clave) |
 | F2B Fundidos + X + reordenar (433155b) · inicio/tramo de Spotify | Publicadas en `main`; falta prueba manual en producción |
 | Organización: sesiones (004) + Main con carpetas (005) + rediseño | Publicada en `main` (004 y 005 ejecutadas) |
-| Playlists de Spotify (006) | Rama `playlists-spotify`, SIN merge; falta ejecutar bd/006 y probar con Spotify real |
+| Playlists de Spotify (006) | Publicada en `main`; bd/006 por ejecutar (si no se hizo) y prueba con Spotify real pendiente |
