@@ -281,7 +281,7 @@ const carpetaDeEn = (g, nombre) => {
     const { p, errores } = await preparar(b, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     const h = ayudas(p);
     await p.goto('http://localhost:4173/');
-    const conCarpeta = { ...previa, carpetas: [{ id: 'ca-1', tipo: 'personaje', nombre: 'Xanathar', orden: 1 }], carpeta_elementos: [] };
+    const conCarpeta = { ...previa, carpetas: [{ id: 'ca-1', tipo: 'personaje', nombre: 'Xanathar', orden: 1 }], carpeta_elementos: [], opciones_playlist: [] };
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [CLAVE, JSON.stringify(conCarpeta)]);
     await p.reload();
     await p.waitForSelector('.carpeta');
@@ -313,7 +313,7 @@ const carpetaDeEn = (g, nombre) => {
     const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated', aud: 'authenticated' })}.firma`;
     const token = JSON.stringify({ access_token: JWT, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: usuario });
     const copiaDe = (l) => l.map((x) => ({ ...x }));
-    const tablas = { elementos: copiaDe(previa.elementos), recursos: copiaDe(previa.recursos), pistas: copiaDe(previa.pistas), sesiones: copiaDe(previa.sesiones), sesion_elementos: copiaDe(previa.sesion_elementos), elementos_comunes: copiaDe(previa.elementos_comunes), carpetas: [], carpeta_elementos: [] };
+    const tablas = { elementos: copiaDe(previa.elementos), recursos: copiaDe(previa.recursos), pistas: copiaDe(previa.pistas), sesiones: copiaDe(previa.sesiones), sesion_elementos: copiaDe(previa.sesion_elementos), elementos_comunes: copiaDe(previa.elementos_comunes), carpetas: [], carpeta_elementos: [], opciones_playlist: [] };
     let sin005 = true;
     let n = 0;
     const cuerpos = [];

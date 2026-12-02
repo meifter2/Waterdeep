@@ -254,7 +254,7 @@ const orden = (l) => [...l].sort().join(',');
     const usuario = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'dm@example.com', user_metadata: {}, app_metadata: { provider: 'email' } };
     const JWT = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated', aud: 'authenticated' })}.firma`;
     const token = JSON.stringify({ access_token: JWT, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: usuario });
-    const tablas = { elementos: antigua.elementos.map((e) => ({ ...e })), recursos: antigua.recursos.map((r) => ({ ...r })), pistas: antigua.pistas.map((x) => ({ ...x })), sesiones: [], sesion_elementos: [], elementos_comunes: [], carpetas: [], carpeta_elementos: [] };
+    const tablas = { elementos: antigua.elementos.map((e) => ({ ...e })), recursos: antigua.recursos.map((r) => ({ ...r })), pistas: antigua.pistas.map((x) => ({ ...x })), sesiones: [], sesion_elementos: [], elementos_comunes: [], carpetas: [], carpeta_elementos: [], opciones_playlist: [] };
     let sin004 = true;
     let n = 0;
     const cuerpos = [];
