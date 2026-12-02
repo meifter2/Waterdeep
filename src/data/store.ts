@@ -23,6 +23,8 @@ interface Estado extends Biblioteca {
   sinSesiones: string
   /** Por qué no se pueden usar las carpetas de Main ('' = disponibles). P. ej. bd/005 sin ejecutar. */
   sinCarpetas: string
+  /** Por qué no se pueden guardar las opciones de playlists ('' = disponibles). P. ej. bd/006 sin ejecutar. */
+  sinPlaylists: string
   /** Direcciones temporales de archivos privados (ruta → url). */
   urls: Record<string, string>
   cargar: () => Promise<void>
@@ -61,13 +63,14 @@ export const useDatos = create<Estado>()((set, get) => ({
   error: '',
   sinSesiones: '',
   sinCarpetas: '',
+  sinPlaylists: '',
   urls: {},
 
   cargar: async () => {
     set({ carga: 'cargando', error: '' })
     try {
-      const { sinSesiones = '', sinCarpetas = '', ...b } = await repositorio.listar()
-      set({ ...b, sinSesiones, sinCarpetas, carga: 'lista' })
+      const { sinSesiones = '', sinCarpetas = '', sinPlaylists = '', ...b } = await repositorio.listar()
+      set({ ...b, sinSesiones, sinCarpetas, sinPlaylists, carga: 'lista' })
       const rutas = b.elementos.map((e) => e.retrato_ruta).filter((r): r is string => !!r)
       if (rutas.length) {
         const urls = await repositorio.urls('retratos', rutas).catch(() => ({}))
@@ -80,7 +83,7 @@ export const useDatos = create<Estado>()((set, get) => ({
 
   vaciar: () => {
     pedidas.clear()
-    set({ ...vacia(), carga: 'pendiente', error: '', sinSesiones: '', sinCarpetas: '', urls: {} })
+    set({ ...vacia(), carga: 'pendiente', error: '', sinSesiones: '', sinCarpetas: '', sinPlaylists: '', urls: {} })
   },
   avisar: (error) => set({ error }),
   limpiarError: () => set({ error: '' }),

@@ -97,7 +97,10 @@ const comprobar = (n, ok, extra = '') => { if (!ok) fallos++; console.log(ok ? '
   await p.getByRole('button', { name: 'Conectar Spotify' }).click();
   await p.waitForSelector('text=Spotify conectado', { timeout: 10000 });
   const auth = api.find((x) => x.startsWith('AUTH ')) || '';
-  comprobar('Pide permiso con la vuelta /spotify y solo permisos de reproducción', auth.includes(`${URL}spotify`) && auth.includes('user-modify-playback-state') && !auth.includes('playlist'));
+  comprobar(
+    'Pide permiso con la vuelta /spotify: reproducción y SOLO LECTURA de playlists (nada de modificarlas ni tocar la biblioteca)',
+    auth.includes(`${URL}spotify`) && auth.includes('user-modify-playback-state') && auth.includes('playlist-read-private') && auth.includes('playlist-read-collaborative') && !/playlist-modify|user-library|user-read-private|user-read-email/.test(auth),
+  );
   const verificador = new URLSearchParams(tokenBody).get('code_verifier');
   const esperado = crypto.createHash('sha256').update(verificador).digest('base64url');
   comprobar('PKCE correcto (verificador ↔ reto)', esperado === reto);

@@ -2,6 +2,7 @@ import { duracionAudio, extension, huella, tipoAudio, validarAudio } from '../li
 import { interpretarEnlace } from '../lib/enlaces'
 import { claveEnlace, recursoVacio } from './convertir'
 import { crearCarpeta, moverACarpeta } from './carpetas'
+import { borrarOpciones, guardarOpciones, type DatosOpciones } from './playlists'
 import { repositorio } from './repositorio'
 import { asignar, crearSesion, marcarComun, marcarFinalizada, sesionVigente, useSesionActiva } from './sesiones'
 import { ordenNuevo, useDatos } from './store'
@@ -28,6 +29,8 @@ export interface BorradorPista {
   inicio_ms: number | null
   fin_ms: number | null
   bucle: boolean
+  /** Preferencias si la pista es una playlist (bd/006); null = no es una playlist (se borran las que hubiera). */
+  playlist?: DatosOpciones | null
 }
 
 export type CambioRetrato = { accion: 'mantener' } | { accion: 'quitar' } | { accion: 'nuevo'; imagen: Blob }
@@ -146,6 +149,7 @@ export async function guardarElemento(b: Borrador, progreso: { elementoId?: stri
     await repositorio.eliminar('pistas', p.id)
     est().fusionar({ quitarPistas: [p.id] })
   }
+  const guardadas: string[] = []
   for (const [orden, p] of b.pistas.entries()) {
     const valores = { recurso_id: recursoIds[orden], etiqueta: p.etiqueta.trim().slice(0, 60), inicio_ms: p.inicio_ms, fin_ms: p.fin_ms, bucle: p.bucle, orden }
     const previa = p.id ? existentes.find((x) => x.id === p.id) : undefined
@@ -155,11 +159,20 @@ export async function guardarElemento(b: Borrador, progreso: { elementoId?: stri
         await repositorio.actualizar('pistas', previa.id, valores)
         est().fusionar({ pistas: [{ ...previa, ...valores }] })
       }
+      guardadas.push(previa.id)
     } else {
       const nueva = await repositorio.crear('pistas', { elemento_id: elemento.id, ...valores })
       est().fusionar({ pistas: [nueva] })
+      guardadas.push(nueva.id)
     }
   }
+
+  // 5) Preferencias de las playlists (bd/006). Sin la migración, la playlist suena igual con las opciones por defecto.
+  if (!est().sinPlaylists)
+    for (const [i, p] of b.pistas.entries()) {
+      if (p.playlist) await guardarOpciones(guardadas[i], p.playlist)
+      else if (p.playlist === null) await borrarOpciones(guardadas[i])
+    }
   return elemento
 }
 
@@ -220,6 +233,12 @@ export async function importarBiblioteca(b: Biblioteca): Promise<{ elementos: nu
       const { id: _id, ...resto } = p
       const creada = await repositorio.crear('pistas', { ...resto, elemento_id: nuevo.id, recurso_id: mapa.get(p.recurso_id)! })
       est().fusionar({ pistas: [creada] })
+      // Preferencias de la playlist (si la copia las trae y la base de datos ya admite playlists).
+      const op = b.opciones_playlist.find((o) => o.pista_id === p.id)
+      if (op && !est().sinPlaylists) {
+        const { id: _o, pista_id: _p, ...datos } = op
+        await guardarOpciones(creada.id, datos)
+      }
     }
   }
   const sesiones = await importarSesiones(b, nuevosIds)

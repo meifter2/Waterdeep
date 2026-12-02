@@ -1,0 +1,179 @@
+/* Playlists: marca en la tarjeta, opciones en el editor, controles extra en la barra y lista de canciones. */
+
+/* Tarjeta */
+.tarjeta-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  justify-self: start;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--verdin);
+}
+
+.tarjeta[data-actual] .tarjeta-lista {
+  color: var(--oro-sobre-oscuro);
+}
+
+/* Editor: en una playlist no hay tramo ni «En bucle» (repetir es repetir la lista, en sus opciones). */
+.fila-pista[data-lista] .fila-tiempo {
+  display: none;
+}
+
+.opciones-lista {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.6rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--r-m);
+  background: var(--superficie);
+}
+
+.opciones-lista fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.opciones-lista legend {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.opciones-lista .casilla {
+  margin: 0;
+}
+
+.opciones-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1.1rem;
+}
+
+.opciones-concreta {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0 0 1.6rem;
+}
+
+.opciones-concreta .ayuda-normal {
+  margin: 0;
+}
+
+.opciones-manual .opciones-fila {
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+}
+
+.opciones-manual input {
+  flex: 1;
+}
+
+/* Lista de canciones (editor y ventana «Canciones») */
+.canciones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  max-height: min(22rem, 55dvh);
+  overflow-y: auto;
+  border: 1px solid var(--linea);
+  border-radius: var(--r-m);
+  background: var(--superficie-alta);
+}
+
+.canciones-editor {
+  max-height: 14rem;
+}
+
+.cancion {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  grid-template-areas: 'num nombre' 'num artista';
+  align-items: baseline;
+  column-gap: 0.4rem;
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  font: inherit;
+  text-align: left;
+  color: var(--tinta);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--linea) 60%, transparent);
+  cursor: pointer;
+}
+
+.cancion:hover {
+  background: color-mix(in srgb, var(--verdin) 8%, transparent);
+}
+
+.cancion:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+
+.cancion[aria-pressed='true'],
+.cancion[aria-current='true'] {
+  background: var(--verdin-suave);
+}
+
+.cancion-numero {
+  grid-area: num;
+  font-size: var(--t-xs);
+  color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cancion-nombre {
+  grid-area: nombre;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cancion-artista {
+  grid-area: artista;
+  font-size: var(--t-xs);
+  color: var(--tinta-suave);
+}
+
+/* Barra: ⏮ ⏭ algo más pequeños que el principal; aleatorio con el mismo estado marcado que «repetir». */
+.control-saltar {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.transporte[data-lista] {
+  flex-wrap: wrap;
+}
+
+.transporte-canciones {
+  border-color: var(--muelle-activo);
+  background: transparent;
+  color: var(--muelle-tinta);
+}
+
+.transporte-canciones:hover:not(:disabled) {
+  border-color: var(--oro-sobre-oscuro);
+}
+
+@media (max-width: 640px) {
+  .transporte[data-lista] {
+    gap: 0.4rem;
+  }
+  .control-saltar {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .opciones-concreta {
+    padding-left: 0;
+  }
+}
+
+.opciones-concreta > .boton {
+  justify-self: start;
+}

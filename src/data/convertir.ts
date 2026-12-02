@@ -1,7 +1,7 @@
 import { interpretarEnlace } from '../lib/enlaces'
 import { nuevoId } from '../lib/id'
 import { almacenamientoSeguro } from './storage'
-import { TIPOS, carpeta, vacia, type Biblioteca, type Elemento, type Pista, type Recurso, type Sesion, type SesionElemento, type ElementoComun, type CarpetaTematica, type CarpetaElemento, type Tipo } from './types'
+import { TIPOS, carpeta, vacia, type Biblioteca, type Elemento, type Pista, type Recurso, type Sesion, type SesionElemento, type ElementoComun, type CarpetaTematica, type CarpetaElemento, type OpcionesPlaylist, type Tipo } from './types'
 
 // Conversión de formatos antiguos (v2 y v3: una canción por tarjeta) al modelo v4 y copias de seguridad.
 
@@ -176,5 +176,27 @@ export function leerCopia(contenido: string): Biblioteca | string {
     .filter((x) => typeof x?.id === 'string' && tipoCarpeta.has(x.carpeta_id as string) && tipoCarpeta.get(x.carpeta_id as string) === tipoElemento.get(x.elemento_id as string))
     .map((x) => ({ id: x.id as string, carpeta_id: x.carpeta_id as string, elemento_id: x.elemento_id as string }))
     .filter((x) => !enCarpeta.has(x.elemento_id) && !!enCarpeta.add(x.elemento_id))
-  return { elementos, recursos, pistas, sesiones, sesion_elementos, elementos_comunes, carpetas, carpeta_elementos }
+  // Preferencias de playlists (opcional): una por pista existente; valores fuera de lo admitido se descartan.
+  const idsPista = new Set(pistas.map((p) => p.id))
+  const conOpciones = new Set<string>()
+  const opciones_playlist: OpcionesPlaylist[] = lista(d.opciones_playlist)
+    .filter((x) => typeof x?.id === 'string' && idsPista.has(x.pista_id as string))
+    .map((x) => {
+      const uriValida = typeof x.inicio_uri === 'string' && /^spotify:(track|episode):[A-Za-z0-9]{22}$/.test(x.inicio_uri) ? x.inicio_uri : null
+      const pos = typeof x.inicio_posicion === 'number' && Number.isInteger(x.inicio_posicion) && x.inicio_posicion >= 0 && x.inicio_posicion <= 9999 ? x.inicio_posicion : null
+      const inicio = (['primera', 'concreta', 'aleatoria'] as const).find((v) => v === x.inicio) ?? 'primera'
+      return {
+        id: x.id as string,
+        pista_id: x.pista_id as string,
+        // «Concreta» sin canción ni posición no tiene sentido: empieza por la primera.
+        inicio: inicio === 'concreta' && !uriValida && pos == null ? 'primera' : inicio,
+        inicio_uri: uriValida,
+        inicio_posicion: pos,
+        inicio_nombre: texto(x.inicio_nombre, 200),
+        continuar: x.continuar === 'aleatorio' ? 'aleatorio' : 'secuencial',
+        repetir: x.repetir !== false,
+      } satisfies OpcionesPlaylist
+    })
+    .filter((x) => !conOpciones.has(x.pista_id) && !!conOpciones.add(x.pista_id))
+  return { elementos, recursos, pistas, sesiones, sesion_elementos, elementos_comunes, carpetas, carpeta_elementos, opciones_playlist }
 }

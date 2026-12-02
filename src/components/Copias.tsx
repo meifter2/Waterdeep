@@ -21,8 +21,8 @@ export function Copias({ alCerrar }: { alCerrar: () => void }) {
   }, [])
 
   const json = () => {
-    const { elementos, recursos, pistas, sesiones, sesion_elementos, elementos_comunes, carpetas, carpeta_elementos } = useDatos.getState()
-    return exportarCopia({ elementos, recursos, pistas, sesiones, sesion_elementos, elementos_comunes, carpetas, carpeta_elementos })
+    const { elementos, recursos, pistas, sesiones, sesion_elementos, elementos_comunes, carpetas, carpeta_elementos, opciones_playlist } = useDatos.getState()
+    return exportarCopia({ elementos, recursos, pistas, sesiones, sesion_elementos, elementos_comunes, carpetas, carpeta_elementos, opciones_playlist })
   }
 
   const copiar = async () => {
@@ -80,7 +80,7 @@ export function Copias({ alCerrar }: { alCerrar: () => void }) {
           {modoLocal
             ? `Tus ${total} elementos se guardan solo en este navegador. Haz una copia para no perderlos.`
             : `Tus ${total} elementos están guardados en tu cuenta. Una copia sirve para tenerlos también fuera.`}{' '}
-          La copia incluye enlaces, tramos, etiquetas, sesiones y carpetas; los archivos de audio y los retratos se quedan en tu almacenamiento.
+          La copia incluye enlaces, tramos, etiquetas, sesiones, carpetas y opciones de playlists; los archivos de audio y los retratos se quedan en tu almacenamiento.
         </p>
 
         {mensaje && (

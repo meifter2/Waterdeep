@@ -25,7 +25,7 @@ const { comprobar, fin } = comprobador();
   const audio = () => p.evaluate(() => { const a = window.__audioBandaSonora; return a ? { t: a.currentTime, pausado: a.paused, src: a.src } : null });
   const estado = () => p.locator('.reproductor-estado').innerText();
 
-  comprobar('Siete carpetas, con Ambientes y Efectos', (await p.locator('.seccion').count()) === 7 && (await p.getByRole('heading', { name: 'Ambientes' }).isVisible()) && (await p.getByRole('heading', { name: 'Efectos' }).isVisible()));
+  comprobar('Ocho categorías (con Playlists), con Ambientes y Efectos', (await p.locator('.seccion').count()) === 8 && (await p.getByRole('heading', { name: 'Ambientes' }).isVisible()) && (await p.getByRole('heading', { name: 'Efectos' }).isVisible()));
 
   // ── Crear: personaje con retrato, un enlace y un archivo con tramo ──
   await crearElemento(p, {

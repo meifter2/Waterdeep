@@ -117,7 +117,7 @@ const carpetaDeEn = (g, nombre) => {
     comprobar('Nombre repetido en la misma categoría: aviso y no se crea', (await p.locator('.aviso[role="alert"]').innerText()).includes('Ya hay una carpeta') && (await guardado()).carpetas.length === 2);
     await boton('Cerrar aviso').click();
     await nuevaCarpeta('momento', 'Drama');
-    comprobar('«Drama» es subcarpeta de Momentos, no una categoría nueva', (await p.locator('.seccion-momento .carpeta-nombre').allInnerTexts()).includes('Drama') && (await p.locator('.seccion').count()) === 7);
+    comprobar('«Drama» es subcarpeta de Momentos, no una categoría nueva', (await p.locator('.seccion-momento .carpeta-nombre').allInnerTexts()).includes('Drama') && (await p.locator('.seccion').count()) === 8);
 
     // ── Arrastrar con el ratón a otra carpeta ──
     const { resaltada } = await arrastrar('Alfa', 'Xanathar');
@@ -230,7 +230,7 @@ const carpetaDeEn = (g, nombre) => {
     await chip('Sesión 2').click();
     const personajesS2 = await p.locator('.seccion-personaje .tarjeta .tarjeta-nombre').allInnerTexts();
     comprobar('Sesión: sin carpetas temáticas, tarjetas directas', (await p.locator('.carpeta').count()) === 0 && personajesS2.sort().join() === 'Alfa,Beta,Gamma');
-    comprobar('Sesión: categorías de siempre y comunes', (await p.locator('.seccion').count()) === 7 && (await p.locator('.seccion-ambiente .tarjeta-comun').count()) === 1);
+    comprobar('Sesión: categorías de siempre y comunes', (await p.locator('.seccion').count()) === 8 && (await p.locator('.seccion-ambiente .tarjeta-comun').count()) === 1);
     comprobar('Cambiar a una sesión no corta la música', await h.sigueSonando(antes));
     await boton('Reproducir Alfa').click();
     await p.waitForFunction(() => window.__audioBandaSonora && /alfa\.wav/.test(window.__audioBandaSonora.src) && !window.__audioBandaSonora.paused, null, { timeout: 10000 });

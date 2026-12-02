@@ -3,6 +3,7 @@ import type { BorradorPista } from '../../data/guardar'
 import { ETIQUETAS_SUGERIDAS, type Origen } from '../../data/types'
 import { escribirTiempo, formatearBytes, leerTiempo } from '../../lib/tiempo'
 import { AVISO_NC, creditoDe } from '../../lib/freesound'
+import { OpcionesPlaylistEditor } from './OpcionesPlaylist'
 
 export interface FilaBorrador extends BorradorPista {
   /** Clave estable para React. */
@@ -12,6 +13,8 @@ export interface FilaBorrador extends BorradorPista {
   /** ¿Admite tramo? (las listas y álbumes no). */
   admiteTramo: boolean
   detalle: string
+  /** Id de la playlist de Spotify, si la pista es una playlist (entonces lleva `playlist` con sus preferencias). */
+  playlistId?: string
 }
 
 const NOMBRE_ORIGEN: Record<Origen, string> = { spotify: 'Spotify', youtube: 'YouTube', archivo: 'Archivo', url: 'Enlace de audio' }
@@ -39,7 +42,7 @@ export function FilaPista({
   const n = indice + 1
 
   return (
-    <li className="fila-pista" data-origen={fila.origen}>
+    <li className="fila-pista" data-origen={fila.origen} data-lista={fila.playlist ? true : undefined}>
       <div className="fila-pista-cabecera">
         <span className="fila-origen">{NOMBRE_ORIGEN[fila.origen]}</span>
         <span className="fila-detalle">{fila.detalle}</span>
@@ -102,14 +105,25 @@ export function FilaPista({
             }}
           />
         </div>
-        <label className="fila-bucle">
-          <input type="checkbox" checked={fila.bucle} onChange={(e) => alCambiar({ bucle: e.target.checked })} />
-          En bucle
-        </label>
+        {/* En una playlist, «repetir» es repetir la LISTA y está en sus opciones (no es el bucle de una canción). */}
+        {!fila.playlist && (
+          <label className="fila-bucle">
+            <input type="checkbox" checked={fila.bucle} onChange={(e) => alCambiar({ bucle: e.target.checked })} />
+            En bucle
+          </label>
+        )}
       </div>
+      {fila.playlist && fila.playlistId && (
+        <OpcionesPlaylistEditor
+          clave={fila.clave}
+          playlistId={fila.playlistId}
+          opciones={fila.playlist}
+          alCambiar={(playlist) => alCambiar({ playlist, bucle: playlist.repetir })}
+        />
+      )}
       {errorTramo ? (
         <p className="error">{errorTramo}</p>
-      ) : !fila.admiteTramo ? (
+      ) : !fila.admiteTramo && !fila.playlist ? (
         <p className="ayuda">Las listas y los álbumes no admiten inicio ni fin.</p>
       ) : fila.origen === 'spotify' && (fila.inicio_ms != null || fila.fin_ms != null) ? (
         <p className="ayuda">En Spotify el inicio y el fin son aproximados (±1 s).</p>

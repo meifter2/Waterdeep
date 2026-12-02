@@ -2,7 +2,7 @@
 > Contexto para Claude Code. Breve (≤100 líneas). Actualizar al cerrar cada fase.
 ## Resumen
 **DFY** = D (D20) + FY (Spotify). «El sonido de tus aventuras». Icono: D20 dorado con ondas (`public/iconos/dfy*`). Antes «Banda sonora».
-Mesa de sonido del máster de D&D: 7 categorías (Opening, Ending, Personajes, Lugares, Momentos, Ambientes, Efectos); elementos
+Mesa de sonido del máster de D&D: 8 categorías (Opening, Ending, Personajes, Lugares, Momentos, Playlists, Ambientes, Efectos); elementos
 con retrato y pistas (Spotify, YouTube, archivos propios, enlaces https a audio o Freesound; etiqueta, tramo, bucle), sin duplicar sonidos.
 Cuentas Google o email (Supabase Auth + RLS). Connect opcional (Premium). PWA. Sin variables de Supabase ⇒ «modo local».
 Roadmap (NO empezar sin pedirlo): escenas automáticas · F4 biblioteca de solo lectura para jugadores (solo lo publicado).
@@ -17,25 +17,18 @@ Variables públicas (Vercel y `.env.local`): `VITE_SUPABASE_URL`, `VITE_SUPABASE
 Solo servidor (Vercel, Production+Preview; NUNCA con `VITE_`): `FREESOUND_API_KEY`. Función: `api/sonidos.ts` (`tsconfig.api.json`).
 ## Base de datos (bd/)
 - `esquema.sql` (v3, ya ejecutado por el usuario): tabla `canciones`. NO borrarla (la usa la versión publicada).
-- `002-biblioteca.sql` (v4, idempotente, solo añade): `elementos`, `recursos`, `pistas` + RLS + buckets privados
-  `audio` (50 MB) y `retratos` (5 MB) con políticas por carpeta `<uid>/…` + copia de `canciones` (marca `migrado_de`).
+- `002-biblioteca.sql`: `elementos`, `recursos`, `pistas` + RLS + buckets privados `audio` (50 MB) y `retratos` (5 MB) por `<uid>/…`.
 - `003-enlaces-audio.sql` (YA EJECUTADO: NO volver a pedirlo): `origen = 'url'` (enlace https); si faltara, aviso 23514.
 - `004-sesiones.sql` (YA EJECUTADA; el usuario tiene Sesión 1 y 2 con tarjetas: NO alterarlas): `sesiones`, `sesion_elementos`
   (N:M), `elementos_comunes` + RLS. `005-carpetas-biblioteca.sql` (YA EJECUTADA: NO volver a pedirla): `carpetas` (tipo+nombre único) y
-  `carpeta_elementos` (unique elemento; trigger: misma categoría) + RLS. Sin 004/005 (o si fallan, máx. 8 s) carga igual (`sin…`).
+  `carpeta_elementos` (unique elemento; trigger: misma categoría) + RLS. `006-playlists.sql` (PENDIENTE): amplía el CHECK de `tipo`
+  (elementos, carpetas) con «playlist» + `opciones_playlist` (por pista) + RLS. Sin 004/005/006 la app carga igual (`sin…`, 8 s).
 - FK (id, user_id): mismo dueño. Cliente NUNCA envía `user_id`. Sin red a supabase.co/freesound.org: SQL con PGlite, app con simuladores.
-## Estructura (`api/sonidos.ts` = función de Vercel)
-```
-src/data/  types (Elemento/Recurso/Pista/Sesion/CarpetaTematica…, CARPETAS) · sesiones · carpetas (optimistas) · repositorio (Supabase|local+IndexedDB, errores traducidos)
-           store (biblioteca, borrados optimistas, URLs) · guardar (elemento+pistas, subidas, reutilizar, importar)
-           convertir (v2/v3→v4, copias v4, claveEnlace) · reproduccion (pistaId, repetir) · sesion
-           mezcla (canales, `tocar`, política externa) · volumen (local, maestro, Spotify, transiciones)
-src/lib/   enlaces · archivos (validación, SHA-256, retrato 512 WebP, IndexedDB) · tiempo (m:ss) · apis
-           spotifyAuth/spotifyApi (Connect) · compartir · titulo (oEmbed) · pwa · supabase · freesound · audioRemoto
-src/components/  Tarjeta · ListaTarjetas (orden) · Seccion (sesión) · carpetas/SeccionMain · editor/(EditorElemento, FilaPista, AnadirPista)
-           sesiones/(BarraSesiones, BarraSeleccion, GestionSesiones, seleccion) · BibliotecaSonidos · BuscarSonidos · Compartido · Copias · Migracion · ConexionSpotify · reproductor/ (motores, Mezclador)
-src/styles/ tokens, base, app, tarjetas, reproductor, mezclador, buscar, dialogos, editor, entrada, sesiones, carpetas · pruebas/
-```
+## Estructura (`api/sonidos.ts` = función de Vercel; pruebas en `pruebas/`, Playwright)
+- `src/data/`: types · repositorio (Supabase|local+IndexedDB) · store · guardar · convertir (copias) · reproduccion · sesion ·
+  mezcla · volumen · sesiones · carpetas · playlists. `src/lib/`: enlaces · archivos · tiempo · spotifyAuth/spotifyApi · freesound…
+- `src/components/`: Tarjeta · ListaTarjetas · Seccion · carpetas/ · sesiones/ · editor/ (OpcionesPlaylist) · reproductor/
+  (motores, Transporte, ListaCanciones, Mezclador) · Copias · BuscarSonidos… `src/styles/`: un CSS por zona con tokens.
 ## Reproductor (no romper)
 - Canal principal: UNA pista cada vez (el reproductor de siempre). Nunca superponer Spotify/YouTube con otras fuentes.
 - **Pulsar tarjeta/chip = reproducir esa pista** (`reproducir`/`reproducirElemento`), nunca pausar. Si es la misma y suena de
@@ -62,12 +55,9 @@ src/styles/ tokens, base, app, tarjetas, reproductor, mezclador, buscar, dialogo
   oficial (open.spotify.com; puede pedir ▶; DFY no la controla). Con Spotify de DFY sonando la capa no suena: aviso + «Abrir la
   canción en Spotify y seguir» (`pasarASpotify`). `otra` ⇒ bloquea (■ la suelta). YouTube bloquea salvo «Permitir ambientes con
   YouTube» (`youtubeConCapas`, apagado por defecto, en `banda-sonora:mezcla`). Elegir/reanudar externa ⇒ `detenerCapas`.
-- Freesound («Buscar sonidos», X fija): navegador → `/api/sonidos` (sesión Supabase en `/auth/v1/user`, Origin/Sec-Fetch,
-  parámetros acotados, clave en `Authorization: Token`, nunca reenvía textos de Freesound) → API v2. Licencias filtradas en el
-  servidor por URL: CC0 y BY; BY-NC solo con casilla y marcado «Solo uso no comercial». Se guarda como `url`: enlace =
-  MP3 de escucha + `#freesound=ID`; `descripcion` = «Freesound #ID · «Título» · autor · CC BY 4.0 · página» (`creditoDe`).
-  MP3 caducado ⇒ `urlDeRecurso(r, true)` pide el vigente por id y actualiza el enlace (mezcla y canal principal). Sin estado
-  en memoria: el límite es el de Freesound (429 ⇒ Retry-After); caché `private`. Sin clave / modo local ⇒ mensaje claro.
+- Freesound («Buscar sonidos»): navegador → `/api/sonidos` (sesión Supabase, Origin/Sec-Fetch, clave en `Authorization: Token`,
+  nunca reenvía textos) → API v2. Licencias CC0/BY (BY-NC con casilla). Se guarda como `url` (MP3 + `#freesound=ID`, crédito en
+  `descripcion`); caducado ⇒ `urlDeRecurso(r, true)` pide el vigente. Sin estado en memoria (429 ⇒ Retry-After). Sin clave ⇒ aviso.
 - Fundidos (F2B): `MotorArchivo` volumen = volumen × factor (`fundir`/`entrarCon`, por tiempo, igual potencia). Ambientes con
   entrada/salida (`saliendo`, se recuperan al volver a pulsar). Música propia: `MotorMusica` (2 reproductores; la anterior baja
   cuando la nueva SUENA; si falla, sigue la anterior). Instantáneo/Suave (3/3 s, defecto)/Cinematográfico (6/8 s) o a mano
@@ -84,13 +74,21 @@ src/styles/ tokens, base, app, tarjetas, reproductor, mezclador, buscar, dialogo
 - Crear tarjeta en una sesión (editor, Compartir, Buscar sonidos) ⇒ queda en ella salvo «Común». Borrar sesión ⇒ solo relaciones.
 - `reordenar` con una parte de la categoría la recoloca en sus huecos del orden completo. Copias: listas opcionales (JSON
   antiguos valen); importar junta sesiones/carpetas por nombre. Modo selección: tocar = marcar (no suena).
+## Playlists (rama `playlists-spotify`, bd/006)
+- Tarjeta de la categoría `playlist` con pista → enlace de playlist de Spotify; opciones por pista (inicio primera/concreta/
+  aleatoria, continuar en orden/aleatorio, repetir LISTA). Las canciones NO se convierten en tarjetas.
+- Connect (`motorSpotifyConnect.ejecutarLista`): Spotify NO garantiza el orden de las órdenes ⇒ cada una se espera y se
+  comprueba en `/me/player`: aleatorio off → play `context_uri`+`offset` → (si estaba en aleatorio sin saberlo: off y replay) →
+  aleatorio → repetir. Nada se toca si en Spotify suena otra cosa (`listaPropia`). Contenido legible solo de listas propias o
+  colaborativas (feb. 2026); al azar solo si se conoce `total`. Integrado: desde la primera y en orden (nota en la barra).
+  Con ambientes: se abre fuera (política de siempre) y se avisa. Barra: ⏮ ⏭ ⤮, ⟲ = «Repetir la playlist», «Canciones».
 ## Comandos y pruebas
 - `npm run dev|build|preview` (4173) · `build:prueba` (4174, Supabase simulado) · `build:spotify` (4175) · `npm run test:identidad|sql|enlaces|biblioteca|musica|compartir|reproductor|cambio-fuente|transporte|mezclador|enlaces-audio|fundidos`
   (4173) · `test:supabase|email|mezclador-supabase|buscar-sonidos|ordenar` (4174; la última usa la función real con Freesound
-  simulado) · `test:spotify` (4175) · `test:api-sonidos` (Node, sin servidor). `test:sesiones|carpetas` (4173+4174). Freesound REAL: sin verificar hasta tener clave.
+  simulado) · `test:spotify` (4175) · `test:api-sonidos` (Node, sin servidor). `test:sesiones|carpetas` (4173+4174) · `test:playlists` (4175 + `build:prueba-spotify` 4176). Freesound REAL: sin verificar hasta tener clave.
 ## Git
 Vercel publica cada push a `main`; ramas ⇒ vista previa (variables «Preview»; Google no vuelve a ellas ⇒ usar email).
-Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, sesiones `organizacion-sesiones`. A `main` SOLO con permiso. Vuelta atrás: pre-F2B `7c51514`, pre-Spotify-inicio `433155b`, pre-organización `5305f99`.
+Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, sesiones `organizacion-sesiones`, playlists `playlists-spotify`. A `main` SOLO con permiso. Vuelta atrás: pre-F2B `7c51514`, pre-Spotify-inicio `433155b`, pre-organización `5305f99`.
 ## Estado
 | Fase | Estado |
 |------|--------|
@@ -98,3 +96,4 @@ Ramas: F1 `ccr-4e49e839-kg8cvn`, F2 `fase-2-mezclador`, F2B `fase-2-fundidos`, s
 | F2 Mezclador + ambientes por enlace + «Buscar sonidos» (Freesound) | Publicada en `main` (7c51514); Freesound real sin verificar (falta clave) |
 | F2B Fundidos + X + reordenar (433155b) · inicio/tramo de Spotify | Publicadas en `main`; falta prueba manual en producción |
 | Organización: sesiones (004) + Main con carpetas (005) + rediseño | Publicada en `main` (004 y 005 ejecutadas) |
+| Playlists de Spotify (006) | Rama `playlists-spotify`, SIN merge; falta ejecutar bd/006 y probar con Spotify real |

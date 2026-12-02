@@ -15,6 +15,7 @@
     "test:supabase": "node pruebas/supabase.cjs",
     "test:compartir": "node pruebas/compartir.cjs",
     "build:spotify": "VITE_SPOTIFY_CLIENT_ID=cliente-prueba vite build --outDir dist-spotify",
+    "build:prueba-spotify": "VITE_SUPABASE_URL=https://prueba.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_prueba VITE_SPOTIFY_CLIENT_ID=cliente-prueba vite build --outDir dist-prueba-spotify",
     "preview:spotify": "vite preview --outDir dist-spotify --port 4175 --strictPort",
     "test:spotify": "node pruebas/spotify.cjs",
     "test:sql": "node pruebas/sql.test.mjs",
@@ -33,7 +34,8 @@
     "test:ordenar": "node pruebas/ordenar.cjs",
     "test:sesiones": "node pruebas/sesiones.cjs",
     "test:carpetas": "node pruebas/carpetas.cjs",
-    "test:spotify-inicio": "node pruebas/spotify-inicio.cjs"
+    "test:spotify-inicio": "node pruebas/spotify-inicio.cjs",
+    "test:playlists": "node pruebas/playlists.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

@@ -1,4 +1,4 @@
-// Valida bd/esquema.sql + 002-biblioteca + 003-enlaces-audio + 004-sesiones + 005-carpetas-biblioteca en Postgres real (PGlite, WASM) con un
+// Valida bd/esquema.sql + 002-biblioteca + 003-enlaces-audio + 004-sesiones + 005-carpetas-biblioteca + 006-playlists en Postgres real (PGlite, WASM) con un
 // «Supabase mínimo» simulado: auth.users, auth.uid(), roles anon/authenticated y Storage.
 // No sustituye a probar en Supabase, pero comprueba sintaxis, migración, idempotencia, RLS y claves.
 import { PGlite } from '@electric-sql/pglite'
@@ -216,6 +216,50 @@ await comoAdmin()
 await db.exec(`insert into public.carpeta_elementos (user_id, carpeta_id, elemento_id) values ('${A}', '${c1.id}', '${u1.id}')`)
 await db.exec(`delete from public.elementos where id = '${u1.id}'`)
 comprobar('Borrar una tarjeta quita su relación con la carpeta (la carpeta sigue)', (await cuenta('public.carpeta_elementos')) === 0 && (await cuenta(`public.carpetas where id = '${c1.id}'`)) === 1)
+
+// ── 006: playlists (categoría + preferencias) ──
+await comoAdmin()
+const foto006 = async () => JSON.stringify([
+  (await db.query(`select id, tipo, nombre, orden, retrato_ruta from public.elementos order by id`)).rows,
+  (await db.query(`select id, elemento_id, recurso_id, inicio_ms, fin_ms, bucle, orden from public.pistas order by id`)).rows,
+  (await db.query(`select id, origen, enlace from public.recursos order by id`)).rows,
+  (await db.query(`select id, nombre from public.sesiones order by id`)).rows,
+  (await db.query(`select sesion_id, elemento_id from public.sesion_elementos order by id`)).rows,
+  (await db.query(`select elemento_id from public.elementos_comunes order by id`)).rows,
+  (await db.query(`select id, tipo, nombre from public.carpetas order by id`)).rows,
+  (await db.query(`select carpeta_id, elemento_id from public.carpeta_elementos order by id`)).rows,
+])
+const antes006 = await foto006()
+await comoUsuario(A)
+comprobar('Antes de 006, «playlist» no es una categoría válida', await falla(`insert into public.elementos (tipo, nombre) values ('playlist', 'Combate')`))
+await comoAdmin()
+await db.exec(sql('bd/006-playlists.sql'))
+await db.exec(sql('bd/006-playlists.sql'))
+comprobar('006 se puede repetir y NO cambia tarjetas, pistas, sonidos, sesiones, carpetas ni relaciones', (await foto006()) === antes006)
+comprobar('006 deja una sola regla de categoría por tabla', Number((await uno(`select count(*)::int as n from pg_constraint where conrelid = 'public.elementos'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ 'opening'`)).n) === 1 && Number((await uno(`select count(*)::int as n from pg_constraint where conrelid = 'public.carpetas'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ 'opening'`)).n) === 1)
+await comoUsuario(A)
+const pl = await uno(`insert into public.elementos (tipo, nombre) values ('playlist', 'Combate') returning id, user_id`)
+comprobar('Tras 006: se crea una tarjeta en la categoría «playlist»', pl?.user_id === A)
+comprobar('Tras 006: una carpeta en Playlists', !(await falla(`insert into public.carpetas (tipo, nombre) values ('playlist', 'Música de rol')`)))
+comprobar('Tras 006: una categoría inventada sigue rechazada', await falla(`insert into public.elementos (tipo, nombre) values ('novena', 'X')`) && await falla(`insert into public.carpetas (tipo, nombre) values ('novena', 'X')`))
+const rpl = await uno(`insert into public.recursos (origen, titulo, enlace) values ('spotify', 'DnD Combat Music', 'https://open.spotify.com/playlist/37i9dQZF1DX8FwnYE6PRvL') returning id`)
+const ppl = await uno(`insert into public.pistas (elemento_id, recurso_id, bucle) values ('${pl.id}', '${rpl.id}', true) returning id`)
+const op = await uno(`insert into public.opciones_playlist (pista_id, inicio, inicio_uri, inicio_nombre, continuar, repetir) values ('${ppl.id}', 'concreta', 'spotify:track:1301WleyT98MSxVHPZCA6M', 'Town in Chaos', 'aleatorio', false) returning id, user_id, continuar`)
+comprobar('Preferencias de una playlist sin enviar user_id', op?.user_id === A && op.continuar === 'aleatorio')
+comprobar('Una sola fila de preferencias por pista', await falla(`insert into public.opciones_playlist (pista_id) values ('${ppl.id}')`))
+comprobar('«Concreta» exige canción o posición', await falla(`update public.opciones_playlist set inicio_uri = null, inicio_posicion = null where id = '${op.id}'`))
+comprobar('Valores inventados rechazados', await falla(`update public.opciones_playlist set continuar = 'loco' where id = '${op.id}'`) && await falla(`update public.opciones_playlist set inicio_uri = 'https://evil' where id = '${op.id}'`))
+const pistaB = (await comoAdmin(), await uno(`select id from public.pistas where user_id = '${B}' limit 1`))
+await comoUsuario(A)
+comprobar('A no puede poner preferencias en una pista de B', await falla(`insert into public.opciones_playlist (pista_id) values ('${pistaB.id}')`))
+await comoUsuario(B)
+comprobar('B no ve las preferencias de A', (await cuenta('public.opciones_playlist')) === 0)
+comprobar('B no puede editarlas', (await db.query(`update public.opciones_playlist set repetir = true where id = '${op.id}' returning id`)).rows.length === 0)
+await db.exec(`reset role; set role anon;`)
+comprobar('Sin sesión no se leen preferencias', await falla(`select * from public.opciones_playlist`))
+await comoUsuario(A)
+await db.exec(`delete from public.pistas where id = '${ppl.id}'`)
+comprobar('Quitar la pista quita sus preferencias (no el sonido)', (await cuenta('public.opciones_playlist')) === 0 && (await cuenta(`public.recursos where id = '${rpl.id}'`)) === 1)
 
 console.log(fallos ? `\n${fallos} FALLOS` : '\nTodas las comprobaciones correctas')
 process.exit(fallos ? 1 : 0)

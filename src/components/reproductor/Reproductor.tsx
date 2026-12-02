@@ -15,6 +15,7 @@ import { Transporte } from './Transporte'
 import { fundidosMs, useVolumen } from '../../data/volumen'
 import { useMezcla } from '../../data/mezcla'
 import { freesoundIdDe } from '../../lib/freesound'
+import { opcionesEfectivas, playlistSpotify, resumenOpciones } from '../../data/playlists'
 import { BotonMezcla, Mezclador } from './Mezclador'
 
 const TEXTO_ESTADO: Record<EstadoReproduccion, string> = {
@@ -69,7 +70,15 @@ export function Reproductor() {
     }
     if (hostSpotify.current && !m.spotify) m.spotify = new MotorSpotify(hostSpotify.current, inf('spotify'))
     if (hostYoutube.current && !m.youtube) m.youtube = new MotorYoutube(hostYoutube.current, inf('youtube'))
-    m.connect ??= new MotorSpotifyConnect(inf('connect'), setDispositivo, (v) => useVolumen.getState().informarSpotify(v))
+    m.connect ??= new MotorSpotifyConnect(
+      inf('connect'),
+      setDispositivo,
+      (v) => useVolumen.getState().informarSpotify(v),
+      // Playlist que suena (canción actual, aleatorio, repetir): solo mientras Spotify Connect es la fuente activa.
+      (info) => {
+        if (activoRef.current === 'connect' || !info) useReproduccion.getState().fijarLista(info)
+      },
+    )
     if (!m.archivo) {
       // Música propia con fundidos y crossfade (fase 2B); los segundos salen de las preferencias de la mezcla.
       const musica = new MotorMusica(
@@ -113,13 +122,14 @@ export function Reproductor() {
     if (pedidoSpotify) motores.current.connect?.fijarVolumen(pedidoSpotify.valor)
   }, [pedidoSpotify])
 
+  const repetirN = useReproduccion((s) => s.repetirN)
   useEffect(() => {
     const { spotify, youtube, connect, archivo } = motores.current
     if (spotify) spotify.repetir = repetir
     if (youtube) youtube.repetir = repetir
     connect?.fijarRepetir(repetir)
     archivo?.fijarRepetir(repetir)
-  }, [repetir])
+  }, [repetir, repetirN])
 
   // Cada pulsación en una pista.
   useEffect(() => {
@@ -129,6 +139,10 @@ export function Reproductor() {
     const r = p && datos.recursos.find((x) => x.id === p.recurso_id)
     if (!p || !r) return
     const seg: Segmento = { inicio: p.inicio_ms, fin: p.fin_ms }
+    // Playlist de Spotify: sus preferencias (cómo empezar, cómo seguir, repetir la lista).
+    const listaSp = playlistSpotify(r)
+    const opciones = listaSp ? opcionesEfectivas(p.id) : null
+    useReproduccion.getState().fijarLista(null)
     const n = peticion
     const vigente = () => useReproduccion.getState().peticion === n
     const previa = ultima.current
@@ -147,7 +161,8 @@ export function Reproductor() {
 
     // «La misma pista» exige también el MISMO tramo: si se cambió el inicio o el fin de esa tarjeta,
     // se vuelve a poner desde el inicio nuevo (antes se reanudaba y el inicio nuevo se ignoraba).
-    const tramo = `${seg.inicio ?? ''}-${seg.fin ?? ''}`
+    // En una playlist, cambiar sus preferencias también cuenta como «otra pista» (se vuelve a poner con las nuevas).
+    const tramo = `${seg.inicio ?? ''}-${seg.fin ?? ''}${opciones ? JSON.stringify(opciones) : ''}`
     const misma = (destino: Activo) => previa?.pistaId === p.id && previa.activo === destino && previa.tramo === tramo
     const marcar = (destino: Activo) => {
       ultima.current = { pistaId: p.id, activo: destino, tramo }
@@ -199,7 +214,7 @@ export function Reproductor() {
       setActivo('connect')
       pararOtros('connect')
       marcar('connect')
-      connect?.reproducir(e, seg, esMisma).catch((err: unknown) => {
+      connect?.reproducir(e, seg, esMisma, opciones).catch((err: unknown) => {
         if (!vigente()) return
         if (err instanceof ErrorSpotify && err.codigo === 'desconectado') {
           setActivo('spotify')
@@ -214,6 +229,8 @@ export function Reproductor() {
       pararOtros('spotify')
       marcar('spotify')
       spotify?.reproducir(e, seg, esMisma).catch(() => vigente() && usarRespaldo(e))
+      // Reproductor integrado: la playlist suena desde la primera canción y en orden; DFY no la puede controlar.
+      if (listaSp) useReproduccion.getState().fijarLista({ uri: e.uri, id: e.id, cancion: '', artista: '', aleatorio: null, repetir: null, control: false })
     } else {
       const esMisma = misma('youtube')
       setActivo('youtube')
@@ -239,6 +256,15 @@ export function Reproductor() {
       !(activo === 'youtube' && useVolumen.getState().youtubeConCapas)
     )
       useMezcla.getState().detenerCapas(`Ambientes y efectos detenidos: ${activo === 'youtube' ? 'YouTube' : 'Spotify'} no se mezcla con otros sonidos.`)
+    // Controles de playlist: solo con Spotify conectado (el motor comprueba que sigue sonando la lista de DFY).
+    if (orden.tipo === 'siguiente' || orden.tipo === 'anterior' || orden.tipo === 'aleatorio' || orden.tipo === 'cancion') {
+      const connect = motores.current.connect
+      if (activo !== 'connect' || !connect) return
+      if (orden.tipo === 'aleatorio') connect.alternarAleatorio()
+      else if (orden.tipo === 'cancion' && orden.uri) void connect.cancionDeLista(orden.uri, useReproduccion.getState().lista?.aleatorio ?? null)
+      else if (orden.tipo !== 'cancion') connect.saltarLista(orden.tipo === 'siguiente' ? 'next' : 'previous')
+      return
+    }
     if (orden.tipo === 'alternar') motor?.alternar()
     else {
       motor?.detener()
@@ -271,7 +297,16 @@ export function Reproductor() {
         ? describirEnlace(enlace) + (activo === 'connect' && dispositivo ? ` en ${dispositivo}` : '')
         : ''
   const tramo = pista ? describirTramo(pista.inicio_ms, pista.fin_ms) : ''
-  const detalle = [nombrePista, fuente, tramo && (recurso?.origen === 'spotify' ? `${tramo}, aprox.` : tramo)].filter(Boolean).join(', ')
+  // Playlist: la canción que suena ahora (si Spotify la da).
+  const lista = useReproduccion((st) => st.lista)
+  const cancionLista = lista?.cancion ? `«${lista.cancion}»${lista.artista ? ` de ${lista.artista}` : ''}` : ''
+  // Playlist en el reproductor integrado (sin Spotify conectado): se dice qué preferencias NO se pueden aplicar.
+  const opcionesLista = lista && pistaId ? opcionesEfectivas(pistaId) : null
+  const notaLista =
+    lista && !lista.control && opcionesLista && (opcionesLista.inicio !== 'primera' || opcionesLista.continuar === 'aleatorio')
+      ? `Sin Spotify conectado, la playlist suena aquí desde su primera canción y en orden: no se puede aplicar «${resumenOpciones(opcionesLista)}». Conecta Spotify (Premium) para elegir inicio, aleatorio y pasar canciones.`
+      : ''
+  const detalle = [cancionLista, nombrePista, fuente, tramo && (recurso?.origen === 'spotify' ? `${tramo}, aprox.` : tramo)].filter(Boolean).join(', ')
 
   return (
     <section className="reproductor" data-estado={estado} data-visible={visible || undefined} aria-label="Reproductor">
@@ -310,8 +345,13 @@ export function Reproductor() {
 
       <ControlVolumen fuente={activo === 'connect' ? 'spotify' : activo === 'spotify' ? 'spotify-integrado' : 'local'} />
 
-      {(aviso || avisoMezcla) && (
+      {(aviso || avisoMezcla || notaLista) && (
         <div className="reproductor-avisos">
+          {notaLista && estado !== 'parado' && (
+            <p className="reproductor-aviso" role="status" data-lista>
+              {notaLista}
+            </p>
+          )}
           {aviso && (
             <p className="reproductor-aviso" role="status">
               {aviso}

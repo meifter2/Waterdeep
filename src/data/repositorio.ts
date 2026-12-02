@@ -3,7 +3,7 @@ import { nuevoId } from '../lib/id'
 import { supabase } from '../lib/supabase'
 import { CLAVE_V4, exportarCopia, leerCopia, leerDelNavegador } from './convertir'
 import { almacenamientoSeguro } from './storage'
-import { TABLAS_CARPETAS, TABLAS_SESIONES, vacia, type Biblioteca, type Tabla } from './types'
+import { TABLAS_CARPETAS, TABLAS_PLAYLISTS, TABLAS_SESIONES, vacia, type Biblioteca, type Tabla } from './types'
 
 // Dónde se guarda la biblioteca: Supabase (tablas + Storage privado) o el navegador (modo local).
 // El resto de la app usa esta interfaz y no sabe cuál hay detrás.
@@ -15,8 +15,9 @@ export type Bucket = 'audio' | 'retratos'
  * Biblioteca cargada. `sinSesiones` = por qué no se pueden usar las sesiones (bd/004 sin ejecutar u otro fallo al
  * leerlas): la biblioteca carga y funciona igual; solo la organización por sesiones queda en pausa.
  */
-export type Cargada = Biblioteca & { sinSesiones?: string; sinCarpetas?: string }
+export type Cargada = Biblioteca & { sinSesiones?: string; sinCarpetas?: string; sinPlaylists?: string }
 
+export const FALTA_006 = 'Para usar playlists falta un paso en la base de datos: ejecuta bd/006-playlists.sql en Supabase (SQL Editor) y recarga.'
 export const FALTA_005 = 'Para crear carpetas en Main falta un paso en la base de datos: ejecuta bd/005-carpetas-biblioteca.sql en Supabase (SQL Editor) y recarga.'
 export const FALTA_004 = 'Para organizar por sesiones falta un paso en la base de datos: ejecuta bd/004-sesiones.sql en Supabase (SQL Editor) y recarga.'
 
@@ -43,10 +44,12 @@ const COLUMNAS: Record<Tabla, string> = {
   elementos_comunes: 'id, elemento_id',
   carpetas: 'id, tipo, nombre, orden',
   carpeta_elementos: 'id, carpeta_id, elemento_id',
+  opciones_playlist: 'id, pista_id, inicio, inicio_uri, inicio_posicion, inicio_nombre, continuar, repetir',
 }
 
 const esSesiones = (t?: Tabla) => !!t && (TABLAS_SESIONES as readonly string[]).includes(t)
 const esCarpetas = (t?: Tabla) => !!t && (TABLAS_CARPETAS as readonly string[]).includes(t)
+const esPlaylists = (t?: Tabla) => !!t && (TABLAS_PLAYLISTS as readonly string[]).includes(t)
 const FALTA_TABLA = /PGRST205|42P01|does not exist|schema cache/i
 
 const DURACION_URL = 6 * 60 * 60 // 6 h: una sesión de juego larga
@@ -56,6 +59,10 @@ function traducir(error: { code?: string; message?: string }, tabla?: Tabla): Er
   if (esSesiones(tabla) && FALTA_TABLA.test(m))
     return new ErrorDatos(FALTA_004)
   if (esCarpetas(tabla) && FALTA_TABLA.test(m)) return new ErrorDatos(FALTA_005)
+  if (esPlaylists(tabla) && FALTA_TABLA.test(m)) return new ErrorDatos(FALTA_006)
+  // Una tarjeta o carpeta de la categoría «playlist» antes de ejecutar bd/006: la regla de categorías aún no la admite.
+  if ((tabla === 'elementos' || tabla === 'carpetas') && /tipo_check/i.test(m)) return new ErrorDatos(FALTA_006)
+  if (tabla === 'opciones_playlist' && /23514|check/i.test(m)) return new ErrorDatos('Esas opciones de la playlist no son válidas: revisa la canción de inicio.')
   if (tabla === 'carpetas' && /23505|duplicate key/i.test(m)) return new ErrorDatos('Ya hay una carpeta con ese nombre en esta categoría.')
   if (tabla === 'carpeta_elementos' && /23514|categor/i.test(m)) return new ErrorDatos('Una tarjeta solo puede ir a una carpeta de su misma categoría.')
   if (esSesiones(tabla) && /23505|duplicate key/i.test(m)) return new ErrorDatos('Esa tarjeta ya estaba en esa sesión.')
@@ -104,9 +111,14 @@ function repoSupabase(): Repositorio {
         tablas.forEach((t, i) => ((b as unknown as Record<string, unknown>)[t] = res[i].data))
         return ''
       }
-      const [sinSesiones, sinCarpetas] = await Promise.all([opcional(TABLAS_SESIONES, FALTA_004, 'sesiones'), opcional(TABLAS_CARPETAS, FALTA_005, 'carpetas')])
+      const [sinSesiones, sinCarpetas, sinPlaylists] = await Promise.all([
+        opcional(TABLAS_SESIONES, FALTA_004, 'sesiones'),
+        opcional(TABLAS_CARPETAS, FALTA_005, 'carpetas'),
+        opcional(TABLAS_PLAYLISTS, FALTA_006, 'opciones de playlists'),
+      ])
       if (sinSesiones) b.sinSesiones = sinSesiones
       if (sinCarpetas) b.sinCarpetas = sinCarpetas
+      if (sinPlaylists) b.sinPlaylists = sinPlaylists
       return b
     },
     async crear(t, d) {
@@ -173,6 +185,8 @@ function repoLocal(): Repositorio {
         throw new ErrorDatos('Esa tarjeta ya estaba en esa sesión.')
       if (t === 'elementos_comunes' && b.elementos_comunes.some((r) => r.elemento_id === x.elemento_id)) throw new ErrorDatos('Esa tarjeta ya era común.')
       if (t === 'carpeta_elementos' && b.carpeta_elementos.some((r) => r.elemento_id === x.elemento_id)) throw new ErrorDatos('Esa tarjeta ya está en una carpeta.')
+      const o = d as { pista_id?: string }
+      if (t === 'opciones_playlist' && b.opciones_playlist.some((r) => r.pista_id === o.pista_id)) throw new ErrorDatos('Esa playlist ya tenía opciones.')
       const c = d as { tipo?: string; nombre?: string }
       if (t === 'carpetas' && b.carpetas.some((r) => r.tipo === c.tipo && r.nombre.trim().toLowerCase() === c.nombre?.trim().toLowerCase()))
         throw new ErrorDatos('Ya hay una carpeta con ese nombre en esta categoría.')
@@ -192,6 +206,9 @@ function repoLocal(): Repositorio {
       // Mismas cascadas que en la base de datos: las pistas dependen de elemento y recurso.
       if (t === 'elementos') b.pistas = b.pistas.filter((p) => p.elemento_id !== id)
       if (t === 'recursos') b.pistas = b.pistas.filter((p) => p.recurso_id !== id)
+      // Preferencias de playlist: se van con su pista (como en la base de datos).
+      const pistasVivas = new Set(b.pistas.map((p) => p.id))
+      b.opciones_playlist = b.opciones_playlist.filter((o) => pistasVivas.has(o.pista_id))
       // Sesiones: borrar una tarjeta o una sesión quita solo sus relaciones (nunca tarjetas ni sonidos).
       if (t === 'elementos') {
         b.sesion_elementos = b.sesion_elementos.filter((x) => x.elemento_id !== id)

@@ -1,7 +1,7 @@
 // Modelo de datos (v4). Elemento = lo que el máster pulsa (personaje, lugar…).
 // Recurso = un sonido de la biblioteca. Pista = un recurso usado en un elemento (tramo, bucle, etiqueta).
 
-export type Tipo = 'opening' | 'ending' | 'personaje' | 'lugar' | 'momento' | 'ambiente' | 'efecto'
+export type Tipo = 'opening' | 'ending' | 'personaje' | 'lugar' | 'momento' | 'ambiente' | 'efecto' | 'playlist'
 /** 'url' = enlace https directo a un archivo de audio (fase 2, requiere bd/003). */
 export type Origen = 'spotify' | 'youtube' | 'archivo' | 'url'
 
@@ -75,6 +75,29 @@ export interface CarpetaElemento {
   elemento_id: string
 }
 
+/** Cómo empieza una playlist: por la primera canción, por una concreta o por una al azar. */
+export type InicioPlaylist = 'primera' | 'concreta' | 'aleatoria'
+/** Cómo sigue: en el orden de la lista o en aleatorio (shuffle). */
+export type ContinuarPlaylist = 'secuencial' | 'aleatorio'
+
+/**
+ * Preferencias de reproducción de una playlist (bd/006), una por pista. Hoy: playlists de Spotify; el modelo vale
+ * también para futuras listas de YouTube o propias. `repetir` = repetir TODA la lista al terminar (no una canción).
+ */
+export interface OpcionesPlaylist {
+  id: string
+  pista_id: string
+  inicio: InicioPlaylist
+  /** Canción concreta por su URI (spotify:track:…). */
+  inicio_uri: string | null
+  /** …o por su posición en la lista (0 = la primera). */
+  inicio_posicion: number | null
+  /** Nombre de la canción elegida, para mostrarlo. */
+  inicio_nombre: string
+  continuar: ContinuarPlaylist
+  repetir: boolean
+}
+
 export interface Biblioteca {
   elementos: Elemento[]
   recursos: Recurso[]
@@ -84,6 +107,7 @@ export interface Biblioteca {
   elementos_comunes: ElementoComun[]
   carpetas: CarpetaTematica[]
   carpeta_elementos: CarpetaElemento[]
+  opciones_playlist: OpcionesPlaylist[]
 }
 
 export type Tabla = keyof Biblioteca
@@ -111,17 +135,31 @@ export const CARPETAS: Carpeta[] = [
   { tipo: 'momento', titulo: 'Momentos', singular: 'Momento', nuevo: 'Añadir momento', vacio: 'Combate, persecución, misterio, despedida…', bucle: true, etiqueta: '' },
   { tipo: 'ambiente', titulo: 'Ambientes', singular: 'Ambiente', nuevo: 'Añadir ambiente', vacio: 'Lluvia, taberna llena, bosque, mazmorra… Suenan en bucle.', bucle: true, etiqueta: '' },
   { tipo: 'efecto', titulo: 'Efectos', singular: 'Efecto', nuevo: 'Añadir efecto', vacio: 'Puertas, golpes, explosiones, gritos… Suenan una vez.', bucle: false, etiqueta: '' },
+  { tipo: 'playlist', titulo: 'Playlists', singular: 'Playlist', nuevo: 'Añadir playlist', vacio: 'Combate, taberna, exploración, miedo… Pega el enlace de una playlist de Spotify.', bucle: true, etiqueta: '' },
 ]
+
+/** Opciones por defecto de una playlist nueva. */
+export const opcionesPorDefecto = (repetir = true): Omit<OpcionesPlaylist, 'id' | 'pista_id'> => ({
+  inicio: 'primera',
+  inicio_uri: null,
+  inicio_posicion: null,
+  inicio_nombre: '',
+  continuar: 'secuencial',
+  repetir,
+})
 
 export const TIPOS = CARPETAS.map((c) => c.tipo)
 export const carpeta = (t: Tipo) => CARPETAS.find((c) => c.tipo === t)!
 
 export const ETIQUETAS_SUGERIDAS = ['Tema principal', 'Tensión', 'Combate', 'Calma', 'Misterio', 'Victoria', 'Tristeza', 'Huida']
 
-export const vacia = (): Biblioteca => ({ elementos: [], recursos: [], pistas: [], sesiones: [], sesion_elementos: [], elementos_comunes: [], carpetas: [], carpeta_elementos: [] })
+export const vacia = (): Biblioteca => ({ elementos: [], recursos: [], pistas: [], sesiones: [], sesion_elementos: [], elementos_comunes: [], carpetas: [], carpeta_elementos: [], opciones_playlist: [] })
 
 /** Tablas de la organización por sesiones (bd/004): opcionales, la app funciona sin ellas. */
 export const TABLAS_SESIONES = ['sesiones', 'sesion_elementos', 'elementos_comunes'] as const
 
 /** Tablas de las carpetas temáticas de Main (bd/005): opcionales, la app funciona sin ellas. */
 export const TABLAS_CARPETAS = ['carpetas', 'carpeta_elementos'] as const
+
+/** Tabla de preferencias de playlists (bd/006): opcional, la app funciona sin ella. */
+export const TABLAS_PLAYLISTS = ['opciones_playlist'] as const

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { abririaEnSpotify, avisoTramoExterno, tocar, tocarElemento, useMezcla } from '../data/mezcla'
 import { useReproduccion } from '../data/reproduccion'
 import { esLocal, pistasDe, useDatos } from '../data/store'
+import { playlistSpotify } from '../data/playlists'
 import type { Elemento, Pista, Recurso } from '../data/types'
 import { useSeleccion } from './sesiones/seleccion'
 
@@ -74,6 +75,11 @@ export function Tarjeta({
     (enPrincipal && (estado === 'sonando' || estado === 'cargando')) ||
     canales.some((c) => c.estado === 'sonando' || c.estado === 'cargando') ||
     conEfecto
+  // Playlist (pista principal): marca discreta y si sigue en aleatorio.
+  const opcionesTodas = useDatos((s) => s.opciones_playlist)
+  const recursoPrincipal = pistas[0] ? recursos.find((r) => r.id === pistas[0].recurso_id) : undefined
+  const esLista = !!playlistSpotify(recursoPrincipal)
+  const aleatoria = esLista && opcionesTodas.find((o) => o.pista_id === pistas[0].id)?.continuar === 'aleatorio'
   const conRetrato = !!elemento.retrato_ruta
   const varias = pistas.length > 1
   const principal = pistas[0]
@@ -147,6 +153,18 @@ export function Tarjeta({
         <span className="tarjeta-textos">
           <span className="tarjeta-nombre">{elemento.nombre}</span>
           {verComun && comun && <span className="tarjeta-comun">Común</span>}
+          {esLista && (
+            <span className="tarjeta-lista">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                {aleatoria ? (
+                  <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+                ) : (
+                  <path d="M4 6h12M4 12h12M4 18h8M19 15v6M16 18h6" />
+                )}
+              </svg>
+              Playlist{aleatoria ? ', aleatoria' : ''}
+            </span>
+          )}
           {elemento.descripcion && <span className="tarjeta-nota">{elemento.descripcion}</span>}
           {estadoTexto && <span className="tarjeta-fuente">{estadoTexto}</span>}
         </span>

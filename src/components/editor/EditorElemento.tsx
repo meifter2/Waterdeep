@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { guardarElemento, type CambioRetrato } from '../../data/guardar'
 import { useReproduccion } from '../../data/reproduccion'
 import { carpetaDe, carpetasDe, fijarCarpeta } from '../../data/carpetas'
+import { opcionesGuardadas, playlistSpotify } from '../../data/playlists'
 import { compararSesiones, fijarOrganizacion, organizacionDe, sesionVigente, useSesionActiva } from '../../data/sesiones'
 import { almacenamientoSeguro } from '../../data/storage'
 import { pistasDe, useDatos } from '../../data/store'
-import { CARPETAS, carpeta, type Elemento, type Recurso, type Tipo } from '../../data/types'
+import { CARPETAS, carpeta, opcionesPorDefecto, type Elemento, type Recurso, type Tipo } from '../../data/types'
 import { ErrorArchivo, prepararRetrato } from '../../lib/archivos'
 import { interpretarEnlace } from '../../lib/enlaces'
 import { nuevoId } from '../../lib/id'
@@ -31,8 +32,21 @@ function admiteTramo(r: Pick<Recurso, 'origen' | 'enlace'>): boolean {
   return e.servicio === 'spotify' ? e.tipo === 'track' || e.tipo === 'episode' : !!e.videoId
 }
 
+/** Si el enlace es una playlist de Spotify: su id y sus preferencias (las guardadas de esa pista o las de por defecto). */
+function datosLista(enlace: Pick<Recurso, 'origen' | 'enlace'>, pistaId: string | undefined, bucle: boolean): Partial<FilaBorrador> {
+  const l = playlistSpotify(enlace)
+  if (!l) return { playlistId: undefined, playlist: null }
+  const g = pistaId ? opcionesGuardadas(pistaId) : null
+  if (g) {
+    const { id: _id, pista_id: _p, ...datos } = g
+    return { playlistId: l.id, playlist: datos }
+  }
+  return { playlistId: l.id, playlist: opcionesPorDefecto(bucle) }
+}
+
 function filaDesdeRecurso(r: Recurso, extra: Partial<FilaBorrador> = {}): FilaBorrador {
   return {
+    ...datosLista(r, extra.id, extra.bucle ?? true),
     clave: nuevoId(),
     recursoId: r.id,
     titulo: r.titulo,
@@ -122,6 +136,7 @@ export function EditorElemento({
           inicio_ms: null,
           fin_ms: null,
           origen,
+          ...datosLista({ origen, enlace }, undefined, base.bucle),
           admiteTramo: admiteTramo({ origen, enlace }),
           detalle: a.nueva.tipo === 'archivo' ? `${a.nueva.archivo.name}, se subirá al guardar` : '',
           ...base,

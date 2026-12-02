@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { opcionesEfectivas, playlistSpotify, resumenOpciones } from './playlists'
 import { MAX_AMBIENTES, MAX_EFECTOS, MotorMezcla, type Capa, type EstadoCapa } from '../components/reproductor/motorMezcla'
 import { useReproduccion } from './reproduccion'
 import { esLocal, pistasDe, useDatos } from './store'
@@ -165,7 +166,10 @@ const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms 
 
 /** Aviso del tramo que Spotify externo NO puede aplicar (sus enlaces de canciones no admiten un minuto de inicio). */
 export function avisoTramoExterno(pistaId: string): string {
-  const { pista } = datosDe(pistaId)
+  const { pista, recurso } = datosDe(pistaId)
+  // Playlist: fuera de DFY, Spotify decide por dónde empieza y en qué orden sigue.
+  if (pista && playlistSpotify(recurso))
+    return ` Ojo: fuera de DFY, Spotify decide por dónde empieza la playlist y en qué orden sigue; DFY no puede garantizar «${resumenOpciones(opcionesEfectivas(pistaId))}» ni controlar aleatorio, repetir o pasar canciones desde su barra.`
   if (!pista || (!pista.inicio_ms && pista.fin_ms == null)) return ''
   const tramo = pista.inicio_ms ? `el inicio en ${mmss(pista.inicio_ms)}` : `el final en ${mmss(pista.fin_ms!)}`
   return ` Ojo: fuera de DFY empieza desde el principio; ${tramo} que tiene configurado no se puede aplicar.`

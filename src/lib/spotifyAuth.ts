@@ -10,7 +10,8 @@ export const spotifyConfigurado = !!CLIENT_ID
 
 const CLAVE = 'banda-sonora:spotify'
 const CLAVE_PKCE = 'banda-sonora:spotify-pkce'
-const PERMISOS = 'user-modify-playback-state user-read-playback-state'
+// Leer playlists privadas o colaborativas del usuario requiere estos dos permisos (al añadirlos, conviene reconectar).
+const PERMISOS = 'user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative'
 const CUENTAS = 'https://accounts.spotify.com'
 export const rutaVuelta = '/spotify'
 const urlVuelta = () => `${window.location.origin}${rutaVuelta}`

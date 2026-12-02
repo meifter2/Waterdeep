@@ -257,6 +257,7 @@ export function Biblioteca() {
             {seccion(2)}
             {seccion(3)}
             {seccion(4)}
+            {seccion(7)}
             <div className="bordes-sesion">
               {seccion(5)}
               {seccion(6)}
